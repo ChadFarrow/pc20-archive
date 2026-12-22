@@ -1,7 +1,7 @@
 # captions/
 
 Machine transcripts for the 14 *Podcasting 2.0* episodes that have no usable
-transcript on `mp3s.nashownotes.com`. Served by GitHub Pages at
+transcript on `files.curry.com`. Served by GitHub Pages at
 `https://chadfarrow.github.io/pc20-archive/captions/PC20-{N}-Captions.srt` — the
 server's own file names, so a tool that reads the server's captions can read these
 the same way.
@@ -23,7 +23,7 @@ directory was made the same way.
 
 ## How they were made
 
-`transcribe.mjs` at the repo root, from the MP3 on `mp3s.nashownotes.com` (never the
+`transcribe.mjs` at the repo root, from the MP3 on `files.curry.com` (never the
 NAS copy), on 2026-09-26:
 
 - whisper.cpp 1.9.4 (`brew install whisper.cpp`), Metal, on an Apple M4

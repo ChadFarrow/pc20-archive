@@ -3,7 +3,7 @@
  * transcribe.mjs
  *
  * Make a caption file for a PC20 episode whose transcript on
- * mp3s.nashownotes.com is missing, a "Transcript is Processing" placeholder,
+ * files.curry.com is missing, a "Transcript is Processing" placeholder,
  * or a copy of another episode's transcript. Output lands in captions/ as
  * PC20-{N}-Captions.srt — the server's own naming — and is served by Pages at
  * chadfarrow.github.io/pc20-archive/captions/.
@@ -53,9 +53,9 @@ import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { INDEX_URL, listRemote } from "./remote-index.mjs";
 import { USER_AGENT as UA } from "./user-agent.mjs";
 
-const INDEX_URL = "https://mp3s.nashownotes.com/";
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const OUT_DIR = join(ROOT, "captions");
 const WORK_DIR = process.env.WORK_DIR ?? join(tmpdir(), "pc20-transcribe");
@@ -286,13 +286,9 @@ export function toSrt(cues) {
 const captionName = (n) => `PC20-${n < 10 ? `0${n}` : n}-Captions.srt`;
 
 async function findAudio(episode) {
-  const res = await fetch(INDEX_URL, { headers: { "User-Agent": UA } });
-  if (!res.ok) throw new Error(`index: HTTP ${res.status}`);
-  const html = await res.text();
   const n = episode < 10 ? `0${episode}` : String(episode);
-  const names = [...html.matchAll(/href="(PC20-[^"?\/]+\.mp3)"/g)]
-    .map((m) => decodeURIComponent(m[1]))
-    .filter((f) => new RegExp(`^PC20-${n}-\\d{4}-\\d{2}-\\d{2}-`).test(f));
+  const names = [...(await listRemote()).keys()]
+    .filter((f) => new RegExp(`^PC20-${n}-\\d{4}-\\d{2}-\\d{2}-.*\\.mp3$`).test(f));
   if (names.length !== 1) throw new Error(`E${episode}: expected one mp3, found ${names.length}`);
   return names[0];
 }

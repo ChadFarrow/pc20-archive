@@ -2,7 +2,7 @@
  * pc20-archive-feed.ts
  *
  * Builds a Podcasting 2.0 back-catalog RSS feed by:
- *   1) Scraping https://mp3s.nashownotes.com/ for ALL PC20-* files
+ *   1) Scraping https://files.curry.com/ for ALL PC20-* files
  *      (audio, captions, transcripts, chapters JSON, anything else)
  *   2) Bundling companion files with their episode by episode number
  *   3) Pulling historical pc20rss.xml snapshots from the Wayback Machine
@@ -30,11 +30,12 @@ import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
 import { XMLParser } from "fast-xml-parser";
+import { INDEX_URL, listRemote } from "./remote-index.mjs";
 import { USER_AGENT } from "./user-agent.mjs";
 
 const HEADERS = { "User-Agent": USER_AGENT };
 
-const INDEX_URL = "https://mp3s.nashownotes.com/";
+// The old feed address: only for its Wayback snapshots and <podcast:remoteItem>.
 const FEED_URL = "https://mp3s.nashownotes.com/pc20rss.xml";
 const CDX = "https://web.archive.org/cdx/search/cdx";
 const ART_URL = "https://chadfarrow.github.io/pc20-archive/cover.jpg";
@@ -80,7 +81,7 @@ type Pc20File = {
   ext: string;
   mimeType: string;
   date?: string;       // only set for audio (from filename)
-  mtime?: Date;        // mod time parsed from the nginx autoindex
+  mtime?: Date;        // mod time from the index
   length?: number;     // populated via HEAD if VERIFY_LENGTH=1
 };
 
@@ -124,48 +125,17 @@ function classify(filename: string): { kind: Kind; ext: string; mimeType: string
   return { kind: "other", ext, mimeType: "application/octet-stream" };
 }
 
-// Parse the mod date that follows each <a href> in the nginx autoindex.
-function extractMtime(segment: string): Date | undefined {
-  let m = segment.match(/(\d{4})-([A-Za-z]{3})-(\d{2})\s+(\d{2}):(\d{2})/);
-  if (m) {
-    const d = new Date(`${m[3]} ${m[2]} ${m[1]} ${m[4]}:${m[5]} UTC`);
-    if (!isNaN(+d)) return d;
-  }
-  m = segment.match(/(\d{2})-([A-Za-z]{3})-(\d{4})\s+(\d{2}):(\d{2})/);
-  if (m) {
-    const d = new Date(`${m[1]} ${m[2]} ${m[3]} ${m[4]}:${m[5]} UTC`);
-    if (!isNaN(+d)) return d;
-  }
-  m = segment.match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
-  if (m) {
-    const d = new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}Z`);
-    if (!isNaN(+d)) return d;
-  }
-  return undefined;
-}
-
-// ---------- 2) scrape the nginx autoindex ----------
+// ---------- 2) list the file server's index ----------
 async function scrapeIndex(): Promise<Pc20File[]> {
-  const html = await fetch(INDEX_URL, { headers: HEADERS }).then((r) => r.text());
-  const linkRe = /href="([^"?][^"]*)"/g;
-  const links = [...html.matchAll(linkRe)];
   const out: Pc20File[] = [];
-  const seen = new Set<string>();
-  for (let i = 0; i < links.length; i++) {
-    const filename = decodeURIComponent(links[i][1]);
-    if (seen.has(filename)) continue;
+  for (const [filename, mtime] of await listRemote()) {
     const any = filename.match(PC20_ANY_RE);
     if (!any) continue;
-    seen.add(filename);
-    const episode = parseInt(any[1], 10);
     const { kind, ext, mimeType } = classify(filename);
-    const segStart = links[i].index! + links[i][0].length;
-    const segEnd = links[i + 1]?.index ?? html.length;
-    const mtime = extractMtime(html.slice(segStart, segEnd));
     const file: Pc20File = {
       filename,
       url: new URL(filename, INDEX_URL).toString(),
-      episode,
+      episode: parseInt(any[1], 10),
       kind,
       ext,
       mimeType,
@@ -436,7 +406,7 @@ function buildFeed(bundles: Bundle[], meta: Map<string, FeedItem>, range: { min:
   <channel>
     <title>Podcasting 2.0 — Archive (Eps ${range.min}–${range.max})</title>
     <link>https://podcastindex.org/podcast/920666</link>
-    <description>Back-catalog feed for the Podcasting 2.0 podcast. Audio hosted by Adam Curry at mp3s.nashownotes.com. Item metadata reconstructed from Wayback Machine snapshots of the original RSS feed; transcripts and chapters pulled from companion files in the same directory.</description>
+    <description>Back-catalog feed for the Podcasting 2.0 podcast. Audio hosted by Adam Curry at files.curry.com. Item metadata reconstructed from Wayback Machine snapshots of the original RSS feed; transcripts and chapters pulled from companion files in the same directory.</description>
     <language>en-us</language>
     <image>
       <url>${ART_URL}</url>
