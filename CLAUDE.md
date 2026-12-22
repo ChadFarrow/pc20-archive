@@ -32,7 +32,8 @@ Env vars accepted by `pc20-archive-feed.ts`: `MIN_EP`, `MAX_EP`, `MAX_SNAPS`, `V
 - **`pc20-archive-feed.ts`** — builder. ~470 lines, no abstractions worth chasing. Five-stage pipeline (see below). Channel-level constants live at the top: `INDEX_URL`, `FEED_URL`, `ART_URL`, `REHOST_BASE`, `REHOST_DIR`, `VALUE_RECIPIENTS`, `FUNDING_URL`, `FUNDING_LABEL`.
 - **`fetch-archived-chapters.ts`** — one-shot. Hits Wayback CDX for `chapters.hypercatcher.com/` and `studio.hypercatcher.com/chapters/podcast/` PC20 captures, downloads each archived JSON via the `id_/` Wayback URL form (unrewritten content), writes to `chapters/PC20-{N}-Chapters.json` and mirrors to `/Volumes/pc20-archive/`. 6 s pacing, 30 s timeout, retries on connect timeouts / 429s.
 - **`user-agent.mjs`** — the one `User-Agent` every request sends: `pc20-archive/<package.json version> (+https://chadfarrow.github.io/pc20-archive/)`. Plain Node, no dependencies (launchd imports it through `sync-nas.mjs`); it reads `package.json` next to itself, not from the working directory. Bump `version` in `package.json` to change it. Every script and the builder import it; do not add a second string.
-- **`sync-nas.mjs`** — mirrors every `PC20-*` file on `mp3s.nashownotes.com` to the NAS share. Run by a launchd agent. See "NAS mirror".
+- **`sync-nas.mjs`** — mirrors every `PC20-*` file on `files.curry.com` to the NAS share. Run by a launchd agent. See "NAS mirror".
+- **`remote-index.mjs`** — lists those files for `sync-nas.mjs`: the index URL, the parser, the time zone and the error text. Tests: `npm test` (`test/`, with trimmed copies of both hosts' pages).
 - **`patch-chapters.ts`** — surgical XML injector. Walks `<item>` blocks in `pc20-archive.xml`, finds each `<itunes:episode>N</itunes:episode>`, and if `chapters/PC20-N-Chapters.json` exists locally without an existing `<podcast:chapters>` tag, inserts one pointing at the GitHub Pages mirror. Use whenever Wayback is rate-limited and a full regen would lose backfilled metadata.
 - **`transcribe.mjs`** — makes `captions/PC20-{N}-Captions.srt` for an episode whose server transcript is unusable: whisper.cpp large-v3-turbo with Silero VAD on the server's MP3, then its segments regrouped into two-line cues. ~15× real time on the M4. `--rebuild` rewrites the SRTs from the whisper JSON in `WORK_DIR` without transcribing again; `--nas` copies `captions/` to the share. See `captions/README.md`.
 - **`patch-transcripts.ts`** — the transcript twin of `patch-chapters.ts`: points each item's `<podcast:transcript rel="captions">` at `captions/` on Pages when a local file exists (redirects an existing tag or adds one). Never reverts.
@@ -76,7 +77,7 @@ Skipped intentionally:
 
 ## NAS mirror
 
-The NAS share `//192.168.0.81/pc20-archive` mounts at `/Volumes/pc20-archive` (not under `/Volumes/NAS`). It holds every `PC20-*` file from `mp3s.nashownotes.com` — all episodes, not just 1–100.
+The NAS share `//192.168.0.81/pc20-archive` mounts at `/Volumes/pc20-archive` (not under `/Volumes/NAS`). It holds every `PC20-*` file from the show's server (`files.curry.com`, before that `mp3s.nashownotes.com`) — all episodes, not just 1–100.
 
 **It is Chad's personal backup of files that live on the internet, not a source for anything public.** The local tools `pc20-clips` and `pc20-timeline` (clip cutting and its private draft) read it. `pc20-wiki` does not: it copied captions from the share until 2026-09-26, and that was removed so the backup's state can never shape the public site. Don't make a public build or deploy depend on this share; fetch from the internet instead.
 
@@ -102,6 +103,8 @@ curl -s https://chadfarrow.github.io/pc20-archive/pc20-archive.xml | grep -cE "p
 
 ## Gotchas
 
+- **The PC20 files moved to `files.curry.com` in November 2026.** `mp3s.nashownotes.com` now lists only No Agenda files, in a new layout, and answers 302 to the new host for each `PC20-*` file (checked with ep 278 on 2026-12-22). So the sync failed from 2026-11-28 to 12-19. The User-Agent change of 11-27 was not the cause: curl's default name got the same bytes. The enclosure URLs in the feed still work through the redirect (ep 50, same day). **`scrapeIndex()` in `pc20-archive-feed.ts` and `transcribe.mjs` still read the old index and find no files there**: move them to the new host before the next full build or transcription.
+- **The dates in the `files.curry.com` index are European local time, not UTC** (the old index was UTC). Read as UTC, 57 unchanged files on the NAS look out of date and are fetched again. `serverTime()` converts them.
 - **Full regenerate + Wayback rate-limit = title regression.** Commit `91bc19e` hand-backfilled titles/pubDates/show notes for eps 78–100; a from-scratch build with rate-limited snapshot fetches drops those items back to placeholder `<title>Episode N</title>`. **Prefer `patch-chapters.ts` for chapter-only updates.** If you must regenerate, watch the `[2/4]` line — it should say `collected metadata for 100 items`. Anything less means metadata was lost and you should not commit the result.
 - **`feeds.podcastindex.org` rejects `curl`'s default name** with HTTP 403 (`curl/8.7.1`, 2026-11-27). It accepts `USER_AGENT` from `user-agent.mjs` (200 the same day), so send that, not a browser string.
 - **Wayback CDX has no built-in pacing.** Heavy parallel use (e.g. running `fetch-archived-chapters.ts` followed immediately by a full build) trips a 429 that takes ~5 minutes to clear. The CDX endpoint returns HTML during rate-limit, which `listSnapshots` will then `JSON.parse` and crash on.
