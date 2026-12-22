@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsx pc20-archive-feed.ts pc20-archive.xml"
+    "build": "tsx pc20-archive-feed.ts pc20-archive.xml",
+    "test": "node --test"
   },
   "devDependencies": {
     "fast-xml-parser": "^4.4.1",

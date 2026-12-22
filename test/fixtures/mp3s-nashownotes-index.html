@@ -1,0 +1,10 @@
+<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>No Agenda Show - episodes</title><meta name=robots content=noindex><style>body{background:#111;color:#ddd;font:14px/1.5 system-ui,sans-serif;margin:2em auto;max-width:72em;padding:0 1em}
+a{color:#8bf;text-decoration:none}a:hover{text-decoration:underline}h1{font-size:1.3em;color:#fff}
+table{border-collapse:collapse;width:100%}th,td{padding:.2em .6em;text-align:left;border-bottom:1px solid #222}
+td.s,th.s{text-align:right;white-space:nowrap}td.d{white-space:nowrap;color:#999}footer{margin-top:2em;color:#777;font-size:.9em}</style></head><body><h1>No Agenda Show - episodes</h1><table id=eps><thead><tr><th><a href='#' id=nh onclick='return flip()'>Name ▲</a></th><th class=s>Size</th><th>Date</th></tr></thead><tbody data-s=a><tr><td><a href='https://mp3s.nashownotes.com/NA-431-2012-08-02-Final.mp3'>NA-431-2012-08-02-Final.mp3</a></td><td class=s>104.1 MiB</td><td class=d>2012-09-17 20:30</td></tr><tr><td><a href='https://mp3s.nashownotes.com/NA-431-Captions.srt'>NA-431-Captions.srt</a></td><td class=s>216.8 KiB</td><td class=d>2023-05-20 20:24</td></tr></tbody><tbody data-s=a><tr><td><a href='https://mp3s.nashownotes.com/NA-432-2012-08-05-Final.mp3'>NA-432-2012-08-05-Final.mp3</a></td><td class=s>109.6 MiB</td><td class=d>2012-09-17 22:30</td></tr><tr><td><a href='https://mp3s.nashownotes.com/NA-432-Captions.srt'>NA-432-Captions.srt</a></td><td class=s>229.7 KiB</td><td class=d>2023-05-20 20:24</td></tr></tbody></table><footer>No Agenda archive &middot; powered by Mark IT NL</footer><script>
+// Reverse episode order within each section; the captions-only section stays at the bottom.
+function flip(){var t=document.getElementById('eps');['a','b'].forEach(function(s){
+var g=[].slice.call(t.querySelectorAll('tbody[data-s="'+s+'"]'));var anchor=g.length?g[g.length-1].nextSibling:null;
+g.reverse().forEach(function(b){t.insertBefore(b,anchor)})});
+var h=document.getElementById('nh');h.textContent=h.textContent.slice(-1)=='▲'?'Name ▼':'Name ▲';return false}
+</script></body></html>

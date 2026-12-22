@@ -2,7 +2,7 @@
 /**
  * sync-nas.mjs
  *
- * Mirror every PC20-* file on mp3s.nashownotes.com to the NAS share
+ * Mirror every PC20-* file on files.curry.com to the NAS share
  * (//192.168.0.81/pc20-archive, mounted at /Volumes/pc20-archive). Audio,
  * captions, chapters — every episode, not just the 1–100 the feed covers.
  *
@@ -33,9 +33,9 @@ import { join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { promisify } from "node:util";
+import { INDEX_URL, listRemote } from "./remote-index.mjs";
 import { USER_AGENT as UA } from "./user-agent.mjs";
 
-const INDEX_URL = "https://mp3s.nashownotes.com/";
 const NAS_DIR = process.env.NAS_DIR ?? "/Volumes/pc20-archive";
 const SMB_URL = process.env.NAS_SMB_URL ?? "";
 const dryRun = process.argv.includes("--dry-run");
@@ -70,22 +70,6 @@ async function ensureMounted() {
     log(`  mount: ${e?.stderr?.trim() || e?.message || e}`);
   }
   return shareMounted();
-}
-
-// nginx autoindex rows: <a href="PC20-...">…</a></td><td class="size">…</td><td class="date">2026-May-15 19:31</td>
-// The date is UTC: it matches the server's Last-Modified header.
-async function listRemote() {
-  const res = await fetch(INDEX_URL, { headers: { "User-Agent": UA } });
-  if (!res.ok) throw new Error(`index: HTTP ${res.status}`);
-  const html = await res.text();
-  const out = new Map();
-  for (const m of html.matchAll(/href="(PC20-[^"?\/]+)"[\s\S]*?class="date">([^<]+)</g)) {
-    const filename = decodeURIComponent(m[1]);
-    const date = new Date(`${m[2].replace(/-/g, " ")} UTC`);
-    if (!out.has(filename) && !isNaN(+date)) out.set(filename, date);
-  }
-  if (out.size === 0) throw new Error("index: no PC20-* files parsed — has the page layout changed?");
-  return out;
 }
 
 async function download(filename, date) {
