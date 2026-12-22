@@ -1,7 +1,8 @@
 /**
  * remote-index.mjs
  *
- * Lists the PC20-* files on the show's file server, for sync-nas.mjs.
+ * Lists the PC20-* files on the show's file server, for sync-nas.mjs, the feed builder and
+ * transcribe.mjs.
  *
  * The files moved from mp3s.nashownotes.com to files.curry.com in November
  * 2026. The old host now lists only No Agenda files and redirects each PC20-*
